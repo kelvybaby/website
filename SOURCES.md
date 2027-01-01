@@ -1,6 +1,8 @@
 # Assets
 
-[Earth day, night, cloud, specular and normal maps](https://www.solarsystemscope.com/textures/) by Solar System Scope, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Maps are converted to WebP at 4096 and 2048 pixels wide. The renderer adjusts color and lighting. The terrain pattern is procedural. Interaction reference [Ethan Huang](https://tbonest3ak5.github.io/).
+[August 2004 Blue Marble with topography and bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) from NASA Earth Observatory, converted to a 4096-pixel WebP daylight texture.
+
+[Earth night and cloud maps](https://www.solarsystemscope.com/textures/) by Solar System Scope, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Maps are converted to WebP at 4096 and 2048 pixels wide. The renderer adjusts color and lighting. The terrain pattern is procedural. Interaction reference [Ethan Huang](https://tbonest3ak5.github.io/).
 
 Sample photographs from [Unsplash](https://unsplash.com/license)
 

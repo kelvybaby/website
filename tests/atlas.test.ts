@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { carouselRow, WheelIntent } from '../src/carousel.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { places, startCity, count } from '../src/places.ts';
@@ -33,8 +34,47 @@ test('markers project on the unit sphere and their antipodes are hidden', () => 
     assert.ok(Math.abs(Math.hypot(...project(p, 157, 23)) - 1) < 1e-9);
   }
 });
-test('two-second ease and 45-second revolution at steady speed', () => {
+test('two-second ease and 36-second revolution at steady speed', () => {
   assert.equal(spinStep(0.01, 0), 0);
-  assert.equal(spinStep(0.01, 1000), 0.04);
-  for (const fps of [30, 60, 120]) assert.ok(Math.abs(spinStep(1 / fps, 2000) * fps * 45 - 360) < 1e-9);
+  assert.equal(spinStep(0.01, 1000), 0.05);
+  for (const fps of [30, 60, 120]) assert.ok(Math.abs(spinStep(1 / fps, 2000) * fps * 36 - 360) < 1e-9);
+});
+
+test('closing over the carousel requires a fresh visit, even after an idle pause', () => {
+  const intent = new WheelIntent();
+  intent.point(1, 0);
+  intent.dismiss(true, 100);
+  for (const time of [110, 700, 2200, 8000]) {
+    intent.point(3, time);
+    assert.equal(intent.take(time + 500), -1);
+  }
+  intent.leave();
+  intent.point(4, 9000);
+  assert.equal(intent.take(9140), 4);
+  assert.equal(intent.take(9500), -1);
+});
+test('crossing names never commits a stale hover', () => {
+  const intent = new WheelIntent();
+  intent.dismiss(false, 0);
+  intent.point(1, 50);
+  assert.equal(intent.take(700), -1);
+  intent.point(0, 800);
+  intent.point(1, 870);
+  assert.equal(intent.take(945), -1);
+  intent.leave();
+  assert.equal(intent.take(1100), -1);
+  intent.point(2, 1300);
+  intent.point(2, 1400);
+  assert.equal(intent.take(1440), 2);
+});
+test('wheel is symmetric and fits ten places with a 24px center pitch', () => {
+  assert.ok(Math.abs(carouselRow(1, 24).y - 24) < 0.3);
+  for (let i = 1; i <= 5; i++) {
+    const a = carouselRow(i, 24),
+      b = carouselRow(-i, 24);
+    assert.equal(a.y, -b.y);
+    assert.ok(a.scale < carouselRow(i - 1, 24).scale);
+    assert.ok(a.y < 96);
+  }
+  assert.equal(carouselRow(5, 24).opacity, 0);
 });

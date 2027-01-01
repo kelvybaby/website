@@ -7,7 +7,7 @@ export function smooth(t: number) {
   const u = clamp(t, 0, 1);
   return u * u * (3 - 2 * u);
 }
-export const spinRate = 360 / 45;
+export const spinRate = 360 / 36;
 export const spinStep = (dt: number, elapsedMs: number) => dt * spinRate * smooth(elapsedMs / 2000);
 
 // Inverse of the tilted orthographic projection in globe.frag.

@@ -43,7 +43,7 @@ body:before {
   inset: -6%;
   z-index: -2;
   background: url(./relief.webp) center/cover;
-  opacity: 0.58;
+  opacity: 0.34;
   animation: drift 100s ease-in-out infinite alternate;
 }
 body:after {
@@ -80,7 +80,7 @@ a {
     background-color 0.18s;
   -webkit-tap-highlight-color: transparent;
 }
-button:hover,
+button:not(.place):hover,
 a:hover {
   color: var(--gold);
 }
@@ -194,14 +194,6 @@ nav a svg:not(#frame) {
 #sphere:active {
   cursor: grabbing;
 }
-#sphere:before {
-  content: '';
-  position: absolute;
-  inset: -6%;
-  background: repeating-conic-gradient(#d7e4ff55 0deg 0.16deg, transparent 0.16deg 3deg);
-  mask: radial-gradient(closest-side, transparent 98.65%, black 98.9%, black 99.8%, transparent);
-  pointer-events: none;
-}
 #sphere span {
   display: none;
 }
@@ -212,10 +204,10 @@ nav a svg:not(#frame) {
   place-items: center;
 }
 canvas {
-  width: 112%;
-  height: 112%;
+  width: 116%;
+  height: 116%;
   position: absolute;
-  inset: -6%;
+  inset: -8%;
   opacity: 0;
   transition: opacity 0.7s;
 }
@@ -223,6 +215,7 @@ canvas {
   opacity: 1;
 }
 canvas.software {
+  box-shadow: -8px -9px 29px #5684c34a;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -257,7 +250,7 @@ canvas.software {
   height: 6px;
   box-shadow:
     0 0 0 1px #0e1524,
-    0 0 8px var(--pin);
+    0 0 3px #0b0e1a88;
   border-radius: 50%;
 }
 .hot .dot:after {
@@ -284,7 +277,7 @@ canvas.software {
   border: 1px solid #e0ebf899;
   background: #08101de6;
   box-shadow: 0 5px 14px #0008;
-  border-radius: 3px;
+  border-radius: 1px;
   line-height: 0;
 }
 .thumb {
@@ -317,8 +310,7 @@ canvas.software {
   right: var(--pad);
   top: 50%;
   transform: translateY(-50%);
-  height: 320px;
-  width: min(18vw, 275px);
+  width: min(158px, 19vw);
   touch-action: none;
   user-select: none;
   z-index: 3;
@@ -328,25 +320,25 @@ canvas.software {
   position: absolute;
   right: 0;
   inset-block: 0;
-  width: 8px;
-  background: repeating-linear-gradient(to bottom, #a6b4c877 0 1px, transparent 1px 8px);
-  mask: linear-gradient(transparent, black 28% 72%, transparent);
+  width: 1px;
+  background: linear-gradient(transparent, #b7c6d954 28% 72%, transparent);
   pointer-events: none;
 }
 .place {
   position: absolute;
   right: 0;
   top: 50%;
-  width: 100%;
+  width: max-content;
+  min-width: 92px;
   text-align: right;
-  padding-right: 34px;
-  height: 46px;
+  height: var(--pitch);
+  padding-right: 18px;
   text-transform: uppercase;
-  letter-spacing: 0.055em;
   white-space: nowrap;
-  font: clamp(13px, 1vw, 16px) var(--mono);
+  font: 13px var(--mono);
+  letter-spacing: 0.055em;
   transform-origin: right center;
-  color: #d6dce6;
+  color: #e3e7ee;
 }
 .place:after {
   content: '';
@@ -354,16 +346,17 @@ canvas.software {
   right: 0;
   top: 50%;
   height: 1px;
-  width: 14px;
+  width: 6px;
   background: currentColor;
+  opacity: 0.54;
   transition: width 0.2s;
 }
 .active {
   color: var(--gold);
 }
 .place.active:after {
-  width: 24px;
-  height: 2px;
+  width: 10px;
+  opacity: 1;
 }
 #info {
   position: absolute;
@@ -647,7 +640,7 @@ dialog button:hover {
   }
   .place {
     letter-spacing: 0;
-    padding-right: 26px;
+    padding-right: 16px;
     font-size: 12px;
   }
   .coords {

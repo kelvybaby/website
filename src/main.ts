@@ -1,4 +1,5 @@
 import './style.css';
+import { carouselRow, WheelIntent } from './carousel';
 import { count, places, startCity, sample, path } from './places';
 import { $, sphere, small, reduce, button } from './dom';
 import { smooth, mod, wrap, clamp, project, spinStep } from './geometry';
@@ -35,6 +36,24 @@ interface Preview {
 }
 const wheel = $('#wheel'),
   play = $<HTMLButtonElement>('#play');
+const intent = new WheelIntent();
+const coarse = matchMedia('(pointer:coarse)');
+let pitch = 24;
+function fitWheel() {
+  pitch = coarse.matches ? 36 : 24;
+  wheel.style.height = 8 * pitch + 'px';
+  wheel.style.setProperty('--pitch', pitch + 'px');
+}
+fitWheel();
+coarse.onchange = fitWheel;
+let lastX = -1,
+  lastY = -1;
+function trackPointer(e: PointerEvent) {
+  lastX = e.clientX;
+  lastY = e.clientY;
+}
+window.addEventListener('pointermove', trackPointer, true);
+window.addEventListener('pointerdown', trackPointer, true);
 const marks: Marker[] = [],
   rows: HTMLButtonElement[] = [];
 const featured = button('Open photograph', () => openAlbum(index));
@@ -133,19 +152,24 @@ function updatePlay() {
   play.textContent = playing ? 'Pause' : 'Spin';
   play.ariaLabel = playing ? 'Pause rotation' : 'Start rotation';
 }
+let returnedCity: number | null = null;
 function choose(i: number, linger = true) {
+  returnedCity = null;
+  intent.cancel();
   index = mod(i, count);
   target = index;
   velocity = 0;
   if (linger) delaySpin();
 }
 function resume() {
+  intent.cancel();
   waitUntil = performance.now() + 850;
   hover = -1;
   held = false;
 }
 play.onclick = () => {
   playing = !playing;
+  returnedCity = null;
   manualPause = !playing;
   target = null;
   velocity = 0;
@@ -160,16 +184,35 @@ reduce.onchange = () => {
   updatePlay();
 };
 updatePlay();
-function openAlbum(i: number, j = 0) {
-  choose(i, false);
+function openAlbum(i: number, j = 0, fromWheel = false) {
+  // Only an explicit list selection should change the view behind the album.
+  // A pin is already in sight, so preserve the user's camera angle.
+  if (fromWheel && (index !== i || target === i)) {
+    lon = places[i].lon;
+    lat = 23;
+  }
+  target = null;
+  index = i;
+  intent.cancel();
+  velocity = 0;
+  wheelDrag = null;
   showAlbum(i, j);
 }
-setupGallery(openAlbum);
-viewer.onclose = () => {
+setupGallery(showAlbum);
+function releaseDialog() {
+  const rect = wheel.getBoundingClientRect();
+  const inside = lastX >= rect.left && lastX <= rect.right && lastY >= rect.top && lastY <= rect.bottom;
   reading = false;
   resume();
+  intent.dismiss(inside, performance.now());
+  wheelOffset = 0;
+  delaySpin();
+}
+viewer.onclose = () => {
+  if (!$('#atlas').hidden) returnedCity = index;
+  releaseDialog();
 };
-credits.onclose = resume;
+credits.onclose = releaseDialog;
 const openButton = $('#open');
 openButton.onclick = () => openAlbum(index);
 // Keep the album stable while someone aims at the button or tabs to it.
@@ -233,13 +276,13 @@ places.forEach((p, i) => {
     visible: false,
     alpha: 0,
   });
-  const b = button(p.city, () => openAlbum(i));
+  const b = button(p.city, () => openAlbum(i, 0, true));
   b.textContent = p.city;
   b.className = 'place';
   b.tabIndex = -1;
   b.onfocus = () => {
     if (b.matches(':focus-visible')) {
-      choose(i);
+      if (!viewer.open && i !== index) choose(i);
       keyboardFocus = true;
     }
   };
@@ -287,19 +330,17 @@ function info() {
 function drawRows() {
   rows.forEach((b, i) => {
     const d = rowGap(i, row),
-      a = Math.abs(d),
       mobile = small.matches;
     if (mobile) {
       drawLabel(i, d);
       return;
     }
-    b.style.transform =
-      'translateY(calc(-50% + ' +
-      151 * Math.sin(d * 0.3) +
-      'px)) scaleY(' +
-      Math.max(0.12, Math.cos(d * 0.3)) +
-      ')';
-    b.style.opacity = String(clamp(1 - Math.pow(a / 5, 2), 0, 1));
+    const { y, scale, opacity } = carouselRow(d, pitch);
+    const facing = project(places[i], lon, lat)[2];
+    const brightness = i === index ? 1 : 0.59 + 0.41 * smooth(facing / 0.6);
+    b.style.transform = `translateY(calc(-50% + ${y}px)) scaleY(${scale})`;
+    b.style.opacity = String(opacity * brightness);
+    b.style.pointerEvents = opacity > 0.18 ? 'auto' : 'none';
     b.classList.toggle('active', i === index);
     b.tabIndex = i === index ? 0 : -1;
   });
@@ -310,7 +351,7 @@ function segment(el: HTMLElement, x: number, y: number) {
 }
 function drawPins(size: number, dt: number, now: number) {
   const r = size / 2,
-    w = clamp(size * 0.17, 55, 96),
+    w = clamp(size * 0.16, 55, 92),
     h = (w * 2) / 3;
   const previews: Preview[] = [];
   const approach = reduce.matches ? 1 : 1 - Math.exp(-dt * 13);
@@ -333,7 +374,7 @@ function drawPins(size: number, dt: number, now: number) {
     const height = r * 0.085 * rise;
     const hx = (r + height) * x,
       hy = (r + height) * y;
-    const day = smooth((x * sun.x - y * sun.y + 0.2 * z + 0.14) / 0.37);
+    const day = smooth((x * sun.x - y * sun.y + 0.24 * z + 0.3) / 0.7);
     el.style.setProperty(
       '--pin',
       'rgb(' +
@@ -361,7 +402,7 @@ function drawPins(size: number, dt: number, now: number) {
     // Keep each picture on the outward side of its pin, then move the
     // selected one clear of the wheel so the ring remains visible.
     const distance = Math.max(0.075, Math.hypot(x, y));
-    const scale = (0.76 + 0.24 * fade) * (1 + 1.17 * pin.growth);
+    const scale = (0.76 + 0.24 * fade) * (1 + 0.55 * pin.growth);
     const dx = named ? -(w * scale * 0.5 + 18) : (x / distance) * (w * 0.5 + 13);
     const dy = named ? 0 : (y / distance) * (h * 0.5 + 13);
     const rate = pin.visible ? approach : 1;
@@ -416,6 +457,12 @@ function tick(now: number) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   if (!viewer.open && !credits.open && !$('#atlas').hidden) {
+    const preview = intent.take(now);
+    if (preview !== -1) {
+      held = true;
+      hover = preview;
+      choose(preview, false);
+    }
     if (!drag) {
       if (target !== null) {
         const d = wrap(places[target].lon - lon),
@@ -433,21 +480,23 @@ function tick(now: number) {
         !keyboardFocus &&
         !swipe &&
         !wheelDrag &&
+        !intent.pending &&
         !held &&
         hover < 0 &&
         now > waitUntil
       ) {
+        returnedCity = null;
         const turn = spinStep(dt, now - waitUntil);
         lon = wrap(lon + turn);
         lat = Math.abs(23 - lat) < 0.01 ? 23 : lat + (23 - lat) * (1 - Math.exp(-turn / 8));
       }
     }
-    if (target === null) index = hover >= 0 ? hover : nearest();
+    if (target === null) index = hover >= 0 ? hover : (returnedCity ?? nearest());
     if (held) {
       const delta = wheelOffset * (reduce.matches ? 1 : 1 - Math.exp(-dt * 15));
       row += delta;
       wheelOffset -= delta;
-    } else {
+    } else if (!intent.pending) {
       wheelOffset = 0;
       // Interpolate between consecutive meridians so the drum keeps moving
       // during wide ocean crossings and turns smoothly through the dateline.
@@ -456,6 +505,7 @@ function tick(now: number) {
         !small.matches &&
         target === null &&
         hover < 0 &&
+        returnedCity === null &&
         (playing || drag || Math.abs(velocity) > 0.4)
       ) {
         const east = places.findIndex((p) => p.lon > wrap(lon)),
@@ -483,6 +533,7 @@ function tick(now: number) {
       !!drag,
       now < waitUntil,
       target,
+      pitch,
       frameWidth,
       frameHeight,
       innerWidth,
@@ -503,6 +554,7 @@ function tick(now: number) {
 requestAnimationFrame(tick);
 sphere.onpointerdown = (e) => {
   if (!e.isPrimary) return;
+  returnedCity = null;
   sphere.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, t: performance.now() };
   target = null;
@@ -527,12 +579,13 @@ sphere.onlostpointercapture = () => {
   if (small.matches && !velocity) choose(nearest());
 };
 wheel.onpointerleave = () => {
-  if (!wheelDrag) resume();
+  intent.leave();
+  if (!wheelDrag && held) resume();
 };
 let lastScroll = -Infinity,
   wheelOffset = 0;
 $('#atlas').onwheel = (e) => {
-  if (e.ctrlKey) return;
+  if (e.ctrlKey || viewer.open || credits.open) return;
   e.preventDefault();
   const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
   if (Math.abs(d) < 2 || performance.now() - lastScroll < 150) return;
@@ -544,27 +597,23 @@ $('#atlas').onwheel = (e) => {
   } else choose(index + Math.sign(d));
 };
 wheel.onpointerdown = (e) => {
-  wheelDrag = { start: small.matches ? e.clientX : e.clientY, base: index };
+  intent.cancel();
+  wheelDrag = { start: e.clientY, base: index };
 };
 wheel.onpointermove = (e) => {
   if (!wheelDrag) {
     if (e.pointerType !== 'mouse' || small.matches || performance.now() - lastScroll < 250) return;
-    const y = e.clientY - wheel.getBoundingClientRect().top - wheel.clientHeight / 2;
-    const offset = Math.asin(clamp(y / 151, -0.97, 0.97)) / 0.3;
-    const i = mod(Math.round(row + offset), count);
-    if (i !== hover) {
-      held = true;
-      hover = i;
-      choose(i, false);
-    }
+    const i = rows.indexOf(e.target as HTMLButtonElement);
+    if (i < 0 || i === hover) intent.cancel();
+    else intent.point(i, performance.now());
     return;
   }
-  const d = wheelDrag.start - (small.matches ? e.clientX : e.clientY);
+  const d = wheelDrag.start - e.clientY;
   if (Math.abs(d) < 9 && !wheel.hasPointerCapture(e.pointerId)) return;
   wheel.setPointerCapture(e.pointerId);
   hover = -1;
   held = false;
-  choose(wheelDrag.base + Math.round(d / (small.matches ? 80 : 34)));
+  choose(wheelDrag.base + Math.round(d / pitch));
 };
 window.addEventListener('pointerup', () => {
   wheelDrag = null;
@@ -576,6 +625,7 @@ window.addEventListener('pointercancel', () => {
 });
 function mode(grid: boolean) {
   reading = false;
+  intent.leave();
   $('#gallery').hidden = !grid;
   document.body.classList.toggle('gallery', grid);
   $('#atlas').hidden = grid;

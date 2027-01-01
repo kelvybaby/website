@@ -3,21 +3,25 @@ import { rad, clamp, wrap, tilt } from './geometry';
 import fragment from './globe.frag?raw';
 import day from './maps/day.webp';
 import night from './maps/night.webp';
-import sea from './maps/sea.webp';
-import normal from './maps/normal.webp';
 import cloud from './maps/clouds.webp';
 
 type Painter = (lon: number, lat: number, size: number) => void;
-const maps = { day, night, sea, normal, cloud };
+const maps = { day, night, cloud };
 type Textures = Record<keyof typeof maps, HTMLImageElement>;
 // Aim a grazing light toward the pointer, easing back when it leaves.
 export const sun = { x: -0.68, y: 0.74 },
   aim = { ...sun };
 function steerLight(e: PointerEvent) {
-  if (e.pointerType !== 'mouse' || reduce.matches || small.matches) return;
+  if (
+    document.querySelector('dialog[open]') ||
+    e.pointerType !== 'mouse' ||
+    reduce.matches ||
+    small.matches
+  )
+    return;
   const r = sphere.getBoundingClientRect();
-  aim.x = -0.68 + clamp((e.clientX - r.left - r.width / 2) / r.width, -1, 1) * 0.73;
-  aim.y = 0.74 - clamp((e.clientY - r.top - r.height / 2) / r.height, -1, 1) * 0.62;
+  aim.x = -0.68 + clamp((e.clientX - r.left - r.width / 2) / r.width, -1, 1) * 0.39;
+  aim.y = 0.74 - clamp((e.clientY - r.top - r.height / 2) / r.height, -1, 1) * 0.36;
 }
 function resetLight() {
   aim.x = -0.68;
@@ -40,7 +44,7 @@ function gpu(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, images: Text
  out vec2 pos;
  void main(){
   vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-  pos=p*1.12;
+  pos=p*1.16;
   gl_Position=vec4(p,0.,1.);
  }`;
   for (const [type, code] of [
@@ -76,7 +80,7 @@ function gpu(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, images: Text
     diameter = uniform('diameter');
   gl.uniform1f(uniform('tilt'), tilt);
   return (lon, lat, size) => {
-    const n = Math.min(1980, Math.round(1.12 * size * clamp(devicePixelRatio, 1.5, 2.5)));
+    const n = Math.min(1980, Math.round(1.16 * size * clamp(devicePixelRatio, 1.5, 2.5)));
     if (canvas.width !== n || canvas.height !== n) {
       canvas.width = canvas.height = n;
       gl.viewport(0, 0, n, n);
@@ -123,7 +127,9 @@ function cpu(canvas: HTMLCanvasElement, day: HTMLImageElement, night: HTMLImageE
           b = y * Math.cos(tilt) + x * Math.sin(tilt);
         xmap[i] = Math.floor(w * (0.5 + Math.atan2(a, z * c - b * s) / (2 * Math.PI)));
         ymap[i] = clamp(Math.floor(h * (0.5 - Math.asin(b * c + z * s) / Math.PI)), 0, h - 1) * w;
-        light[i] = clamp(0.27 + 2 * (y * 0.74 - x * 0.68 + 0.2 * z), 0, 1);
+        const incidence = y * 0.74 - x * 0.68 + 0.24 * z;
+        const t = clamp((incidence + 0.3) / 0.7, 0, 1);
+        light[i] = 0.08 + t * t * (3 - 2 * t) * (0.41 + 0.65 * Math.max(0, incidence));
       }
       last = lat;
     }
@@ -132,7 +138,7 @@ function cpu(canvas: HTMLCanvasElement, day: HTMLImageElement, night: HTMLImageE
       if (ymap[i] < 0) continue;
       const j = 4 * (ymap[i] + ((xmap[i] + shift) & (w - 1))),
         l = light[i];
-      const city = Math.max(0, maps[1][j] - 17) * (1 - l);
+      const city = Math.max(0, maps[1][j] - 17) * clamp(1.3 - 4 * l, 0, 1);
       out.data[i * 4] = maps[0][j] * l + city * 2.8;
       out.data[i * 4 + 1] = maps[0][j + 1] * l + city * 2;
       out.data[i * 4 + 2] = maps[0][j + 2] * (l + 0.03) + city * 1.25;
