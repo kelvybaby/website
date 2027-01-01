@@ -1,6 +1,6 @@
 # Assets
 
-[Earth day and night textures](https://www.solarsystemscope.com/textures/) by Solar System Scope, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The renderer adjusts color and lighting. The terrain pattern is procedural. Interaction reference [Ethan Huang](https://tbonest3ak5.github.io/).
+[Earth day, night, cloud, specular and normal maps](https://www.solarsystemscope.com/textures/) by Solar System Scope, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Maps are converted to WebP at 4096 and 2048 pixels wide. The renderer adjusts color and lighting. The terrain pattern is procedural. Interaction reference [Ethan Huang](https://tbonest3ak5.github.io/).
 
 Sample photographs from [Unsplash](https://unsplash.com/license)
 
@@ -26,3 +26,5 @@ Sample photographs from [Unsplash](https://unsplash.com/license)
 - [31.webp](https://images.unsplash.com/photo-1563492065599-3520f775eeed)
 - [20.webp](https://images.unsplash.com/photo-1517154421773-0529f29ea451)
 - [32.webp](https://images.unsplash.com/photo-1536599018102-9f803c140fc1)
+
+[Inter](https://rsms.me/inter/) and [IBM Plex Mono](https://github.com/IBM/plex) are self-hosted via Fontsource. See the SIL Open Font License files in [public/licenses](public/licenses).
