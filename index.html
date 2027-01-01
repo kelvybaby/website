@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kelvin Zhou · Photographs</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Kelvin Zhou</h1><a href="https://github.com/kelvybaby">GitHub</a></header>
+<nav><button id="globeTab" aria-pressed="true">Globe</button><button id="galleryTab" aria-pressed="false">Photographs</button></nav>
+<main id="atlas">
+<section id="stage">
+<div id="sphere" role="group" tabindex="0" aria-label="Drag to rotate Earth. Use left and right keys for places."><canvas></canvas></div>
+<div id="markers"></div>
+<div id="wheel" role="group" aria-label="Scroll through places"></div>
+</section>
+<section id="info">
+<div id="coordinates"></div>
+<button id="title"></button>
+<button id="open"></button>
+</section>
+<div id="controls"><button id="play"></button><span>Drag to rotate</span></div>
+</main>
+<main id="gallery" hidden></main>
+<footer></footer>
+<dialog aria-label="Photo viewer">
+<button id="close" aria-label="Close">×</button>
+<img id="large" alt="">
+<div class="bar"><span id="label"></span><div id="pager"><button aria-label="Previous photo">‹</button><output></output><button aria-label="Next photo">›</button></div></div>
+</dialog>
+<script src="places.js"></script><script src="earth.js"></script><script src="app.js"></script>
+</body></html>
