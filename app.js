@@ -62,7 +62,7 @@ function updatePlay(){
 }
 function choose(i,linger=true){
  index=mod(i,count);target=index;velocity=0;
- if(linger)delaySpin()
+ if(linger)delaySpin();
 }
 function resume(){waitUntil=performance.now()+850;hover=-1;held=false}
 play.onclick=()=>{
@@ -104,7 +104,8 @@ places.forEach((p,i)=>{
  const dot=button(p.city,()=>openAlbum(i)),thumb=button('View '+p.city,()=>openAlbum(i)),line=document.createElement('div');
  dot.className='dot';thumb.className='thumb';line.className='line';
  thumb.innerHTML='<img alt="" draggable="false" src="'+path(p.photos[0])+'">';
- el.append(line,dot,thumb);$('#markers').append(el);
+ const stem=document.createElement('div');stem.className='stem';
+ el.append(stem,line,dot,thumb);$('#markers').append(el);
  for(const btn of [dot,thumb]){
   // A rotating photo passing under an idle cursor must not stop the globe.
   btn.onpointermove=e=>{
@@ -112,15 +113,10 @@ places.forEach((p,i)=>{
     hover=i;velocity=0;
    }
   };
-  btn.onpointerleave=()=>{if(hover===i){hover=-1;waitUntil=performance.now()+450}};
+  btn.onpointerleave=()=>{if(hover===i&&!held){hover=-1;waitUntil=performance.now()+450}};
  }
- marks.push({el,dot,thumb,line});
+ marks.push({el,dot,thumb,line,stem,growth:0,offsetX:0,offsetY:0});
  const b=button(p.city,()=>openAlbum(i));b.textContent=p.city;b.className='place';
- b.onpointermove=e=>{
-  if(e.pointerType==='mouse'&&!wheelDrag&&!small.matches&&hover!==i&&performance.now()-lastScroll>250){
-   held=true;hover=i;choose(i,false);
-  }
- };
  b.onfocus=()=>{if(b.matches(':focus-visible'))choose(i)};
  wheel.append(b);rows.push(b);
 });
@@ -129,6 +125,7 @@ function info(){
  if(previous===index)return;
  previous=index;const p=places[index];
  featured.firstChild.src=path(p.photos[0]);
+ if(small.matches&&!reduce.matches)featured.animate([{opacity:.18},{opacity:1}],{duration:340});
  featured.ariaLabel='Open '+p.city+' album';
  $('#coordinates').textContent=Math.abs(p.lat).toFixed(2)+'°'+(p.lat<0?'S':'N')+'  '+Math.abs(p.lon).toFixed(2)+'°'+(p.lon<0?'W':'E');
  $('#title').textContent=nameOf(p);
@@ -149,33 +146,70 @@ function drawRows(){
   b.classList.toggle('active',i===index);
  });
 }
-// Put previews outside their pins. The offsets remain stable as the globe turns.
-const bearings={'Seoul':-2.1,'Tokyo':-.56,'Hong Kong':.32,'Singapore':1.58,'Bangkok':2.97,'Sydney':-.52,'Paris':-2.6,'Rome':-.1,'New York':-.65,'San Francisco':-2.25};
-function drawPins(size){
- const radius=size/2;
+function smooth(t){
+ const u=clamp(t,0,1);
+ return u*u*(3-2*u);
+}
+function segment(el,x,y){
+ el.style.width=Math.hypot(x,y)+'px';
+ el.style.transform='rotate('+Math.atan2(y,x)+'rad)';
+}
+function drawPins(size,dt,now){
+ const r=size/2,w=clamp(size*.17,55,96),h=w*2/3;
+ const previews=[];
+ const approach=reduce.matches?1:1-Math.exp(-dt*13);
+ const selecting=held||!playing||small.matches||target!==null||now<waitUntil;
  places.forEach((p,i)=>{
-  const {el,thumb,line}=marks[i],[x,y,z]=project(p,lon,lat);
-  el.hidden=z<0;if(el.hidden)return;
-  const hot=hover===i||((held||!playing||small.matches||target!==null||performance.now()<waitUntil)&&index===i&&hover<0&&!drag);
-  const angle=bearings[p.city]??(i*2.4);
-  const width=clamp(size*.164,60,122),height=width*.67;
-  const factor=hot?1.52:1;
-  let dx=Math.cos(angle)*width*.86*factor,dy=Math.sin(angle)*height*.97*factor;
-  if(hot&&hover===i&&!held){dx/=factor;dy/=factor}
-  el.style.transform='translate('+radius*(1+x)+'px,'+radius*(1+y)+'px)';
-  el.style.opacity=clamp(z*7,0,1);
-  el.style.zIndex=hot?30:Math.round(z*20);
+  const pin=marks[i],{el,thumb,line,stem}=pin;
+  const [x,y,z]=project(p,lon,lat);
+  el.hidden=z<=0;
+  if(el.hidden){pin.growth=0;pin.visible=false;pin.shown=false;pin.alpha=0;return}
+  const named=selecting&&index===i&&(held||hover<0)&&!drag;
+  const hot=hover===i||named;
+  const rise=smooth(z/.22);
+  const height=r*.085*rise;
+  const hx=(r+height)*x,hy=(r+height)*y;
+  const day=smooth((x*sun.x-y*sun.y+.20*z+.14)/.37);
+  el.style.setProperty('--pin','rgb('+Math.round(141+114*day)+' '+Math.round(168+42*day)+' '+Math.round(255-113*day)+')');
+  el.style.transform='translate('+(r+hx)+'px,'+(r+hy)+'px)';
+  el.style.opacity=rise;
   el.classList.toggle('hot',hot);
-  const show=!small.matches&&(hot||z>.13);
-  thumb.hidden=line.hidden=!show;
-  if(!show)return;
-  const scale=hot?((hover===i&&!held)?1.48:1.85):1;
-  thumb.style.width=width+'px';thumb.style.height=height+'px';
-  thumb.style.left=dx-width/2+'px';thumb.style.top=dy-height/2+'px';
-  thumb.style.scale=scale;
-  line.style.width=Math.hypot(dx,dy)+'px';
-  line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+  segment(stem,-height*x,-height*y);
+  pin.growth+=((hot?1:0)-pin.growth)*approach;
+  el.style.zIndex=hot?50:Math.round(z*20+pin.growth*20);
+  const fade=smooth((z-.22)/.34);
+  thumb.hidden=line.hidden=small.matches||fade<.005;
+  if(thumb.hidden){pin.visible=false;pin.shown=false;pin.alpha=0;return}
+  // Keep each picture on the outward side of its pin, then move the
+  // selected one clear of the wheel so the ring remains visible.
+  const distance=Math.max(.075,Math.hypot(x,y));
+  const scale=(.76+.24*fade)*(1+1.17*pin.growth);
+  const dx=named?-(w*scale*.5+18):(x/distance)*(w*.5+13);
+  const dy=named?0:(y/distance)*(h*.5+13);
+  const rate=pin.visible?approach:1;
+  pin.visible=true;
+  pin.offsetX+=(dx-pin.offsetX)*rate;pin.offsetY+=(dy-pin.offsetY)*rate;
+  const cx=clamp(pin.offsetX,-innerWidth*.52+8-hx+w*scale/2,innerWidth*.48-8-hx-w*scale/2);
+  const cy=clamp(pin.offsetY,-innerHeight/2+8-hy+h*scale/2,innerHeight/2-8-hy-h*scale/2);
+  thumb.style.width=w+'px';thumb.style.height=h+'px';
+  thumb.style.transform='translate('+(cx-w/2)+'px,'+(cy-h/2)+'px) scale('+scale+')';
+  previews.push({pin,x:hx+cx,y:hy+cy,w:w*scale,h:h*scale,fade,priority:hot?10:z+(pin.shown ? .09:0)});
+  segment(line,cx,cy);
  });
+ // Only show a cover if it has room. Every city keeps its clickable pin.
+ const occupied=[];
+ for(const box of previews.sort((a,b)=>b.priority-a.priority)){
+  const {pin,x,y,w,h,fade}=box;
+  const crowded=occupied.some(o=>Math.abs(x-o.x)<(w+o.w)*.48&&Math.abs(y-o.y)<(h+o.h)*.48);
+  const overTitle=x-w/2<-.275*innerWidth&&Math.abs(y)<h/2+60;
+  pin.shown=box.priority===10||(!crowded&&!overTitle);
+  if(pin.shown)occupied.push(box);
+  const opacity=pin.shown?fade:0;
+  pin.alpha=(pin.alpha??0)+(opacity-(pin.alpha??0))*approach;
+  pin.thumb.style.opacity=pin.line.style.opacity=pin.alpha;
+  pin.thumb.style.pointerEvents=pin.alpha>.35?'auto':'none';
+  pin.thumb.inert=!pin.shown;
+ }
 }
 let lastPaint;
 function tick(now){
@@ -183,7 +217,7 @@ function tick(now){
  if(!viewer.open&&!$('#atlas').hidden){
   if(!drag&&!swipe&&!wheelDrag){
    if(target!==null){
-    const d=wrap(places[target].lon-lon),m=reduce.matches?1:1-Math.exp(-dt*6);
+    const d=wrap(places[target].lon-lon),m=reduce.matches?1:1-Math.exp(-dt*4.6);
     lon+=d*m;lat+=(23-lat)*m;
     if(Math.abs(d)<.08&&Math.abs(lat-23)<.08)target=null;
    }else if(Math.abs(velocity)>.4){
@@ -213,11 +247,12 @@ function tick(now){
    row+=rowGap(goal,row)*(reduce.matches?1:1-Math.exp(-dt*7));
   }
   const size=sphere.clientWidth;
-  const key=[lon,lat,size,devicePixelRatio].join(',');
+  updateLight(dt);
+  const key=[lon,lat,size,devicePixelRatio,sun.x,sun.y].join(',');
   if(!lastPaint||key!==lastPaint.key||lastPaint.paint!==paint){
    paint(lon,lat,size);lastPaint={key,paint};
   }
-  drawPins(size);drawRows();info();
+  drawPins(size,dt,now);drawRows();info();
  }
  requestAnimationFrame(tick);
 }
@@ -252,7 +287,14 @@ $('#atlas').onwheel=e=>{
 };
 wheel.onpointerdown=e=>{wheelDrag={start:small.matches?e.clientX:e.clientY,base:index}};
 wheel.onpointermove=e=>{
- if(!wheelDrag)return;
+ if(!wheelDrag){
+  if(e.pointerType!=='mouse'||small.matches||performance.now()-lastScroll<250)return;
+  const y=e.clientY-wheel.getBoundingClientRect().top-wheel.clientHeight/2;
+  const offset=Math.asin(clamp(y/151,-.97,.97))/.30;
+  const i=mod(Math.round(row+offset),count);
+  if(i!==hover){held=true;hover=i;choose(i,false)}
+  return;
+ }
  const d=wheelDrag.start-(small.matches?e.clientX:e.clientY);
  if(Math.abs(d)<9&&!wheel.hasPointerCapture(e.pointerId))return;
  wheel.setPointerCapture(e.pointerId);hover=-1;held=false;

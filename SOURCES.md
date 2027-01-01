@@ -1,6 +1,6 @@
 # Assets
 
-Earth textures from the three-globe examples ([day](https://github.com/vasturiano/three-globe/blob/master/example/img/earth-blue-marble.jpg), [night](https://github.com/vasturiano/three-globe/blob/master/example/img/earth-night.jpg)). The terrain pattern is procedural. Interaction reference [Ethan Huang](https://tbonest3ak5.github.io/).
+[Earth day and night textures](https://www.solarsystemscope.com/textures/) by Solar System Scope, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The renderer adjusts color and lighting. The terrain pattern is procedural. Interaction reference [Ethan Huang](https://tbonest3ak5.github.io/).
 
 Sample photographs from [Unsplash](https://unsplash.com/license)
 
